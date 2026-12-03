@@ -17,14 +17,19 @@ class SapiensDepthType(Enum):
 
 
 def draw_depth_map(depth_map: np.ndarray) -> np.ndarray:
-    min_depth, max_depth = np.min(depth_map), np.max(depth_map)
-
-    norm_depth_map = 1 - (depth_map - min_depth) / (max_depth - min_depth)
-    norm_depth_map = (norm_depth_map * 255).astype(np.uint8)
+    valid_mask = (depth_map != 0) & np.isfinite(depth_map)
+    norm_depth_map = np.zeros(depth_map.shape, dtype=np.uint8)
+    if np.any(valid_mask):
+        values = depth_map[valid_mask].astype(np.float64)
+        low, high = values.min(), values.max()
+        if high > low:
+            norm_depth_map[valid_mask] = ((1.0 - (values - low) / (high - low)) * 255).astype(np.uint8)
+        else:
+            norm_depth_map[valid_mask] = 255
 
     # Normalize and color the image
     color_depth = cv2.applyColorMap(norm_depth_map, cv2.COLORMAP_INFERNO)
-    color_depth[depth_map == 0] = 128
+    color_depth[~valid_mask] = 128
     return color_depth
 
 
